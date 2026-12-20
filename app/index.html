@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaBank · QA demo</title>
+<style>
+  body{max-width:38rem;margin:3rem auto;padding:0 1rem;font:1rem/1.6 system-ui;color:#162338;background:#f4f7fc}
+  section,form{padding:1rem 1.4rem;margin:1rem 0;background:white;border:1px solid #c8d3e2;border-radius:12px}
+  input,button{font:inherit;margin:.5rem .3rem .5rem 0;padding:.4rem .8rem}
+  button{background:#163b76;color:white;border:1px solid #163b76;border-radius:8px}
+  dt{font-weight:bold} dd{margin:0 0 .6rem}
+</style>
+<script src="/client.js" defer></script>
+</head>
+<body><main>
+<h1>NovaBank</h1><p>Fictional local QA demo. No real money, accounts or credentials.</p>
+<section aria-label="Balances"><dl><dt>Everyday</dt><dd id="everyday">—</dd><dt>Savings</dt><dd id="savings">—</dd></dl></section>
+<form><h2>Move money to Savings</h2><label for="amount">Amount (€)</label>
+<input id="amount" inputmode="decimal" required placeholder="35.00" maxlength="8">
+<button type="submit" disabled>Transfer</button><p role="status"></p><p id="receipt" hidden>Transfer ID: <output id="transfer-id"></output></p></form>
+</main></body></html>
