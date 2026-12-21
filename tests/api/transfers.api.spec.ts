@@ -13,13 +13,13 @@ test.describe('Accounts API', () => {
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/json');
     expect(response.headers()['cache-control']).toBe('no-store');
-    await expect(response.json()).resolves.toEqual(initialBalances);
+    expect(await response.json()).toEqual(initialBalances);
   });
 
   test('returns 404 for an unknown API route', async ({ request, demo }) => {
     const response = await request.get(`${demo.url}/api/unknown`);
     expect(response.status()).toBe(404);
-    await expect(response.json()).resolves.toEqual({ code: 'NOT_FOUND' });
+    expect(await response.json()).toEqual({ code: 'NOT_FOUND' });
   });
 });
 
@@ -34,7 +34,7 @@ test.describe('Transfer API', () => {
     expect(body).toEqual({ id: expect.any(Number) });
 
     const balances = await request.get(`${demo.url}/api/accounts`);
-    await expect(balances.json()).resolves.toEqual([
+    expect(await balances.json()).toEqual([
       { id: 'everyday', cents: 6500 },
       { id: 'savings', cents: 6000 }
     ]);
@@ -62,9 +62,9 @@ test.describe('Transfer API', () => {
     });
 
     expect(response.status()).toBe(422);
-    await expect(response.json()).resolves.toEqual({ code: 'INSUFFICIENT_FUNDS' });
+    expect(await response.json()).toEqual({ code: 'INSUFFICIENT_FUNDS' });
     const accounts = await request.get(`${demo.url}/api/accounts`);
-    await expect(accounts.json()).resolves.toEqual(initialBalances);
+    expect(await accounts.json()).toEqual(initialBalances);
     expect(readLedger(demo.dbPath)).toMatchObject({ transfers: [], postings: [] });
   });
 
@@ -75,7 +75,7 @@ test.describe('Transfer API', () => {
 
     expect(response.status()).toBe(201);
     const accounts = await request.get(`${demo.url}/api/accounts`);
-    await expect(accounts.json()).resolves.toEqual([
+    expect(await accounts.json()).toEqual([
       { id: 'everyday', cents: 0 },
       { id: 'savings', cents: 12500 }
     ]);
@@ -89,7 +89,7 @@ test.describe('Transfer API', () => {
     expect(first.status()).toBe(201);
     expect(retry.status()).toBe(200);
     const firstBody = await first.json();
-    await expect(retry.json()).resolves.toEqual(firstBody);
+    expect(await retry.json()).toEqual(firstBody);
     const ledger = readLedger(demo.dbPath);
     expect(ledger.transfers).toHaveLength(1);
     expect(ledger.postings).toEqual(postingsFor(firstBody.id, 3500));
@@ -102,7 +102,7 @@ test.describe('Transfer API', () => {
 
     expect(first.status()).toBe(201);
     expect(conflict.status()).toBe(409);
-    await expect(conflict.json()).resolves.toEqual({ code: 'REQUEST_ID_CONFLICT' });
+    expect(await conflict.json()).toEqual({ code: 'REQUEST_ID_CONFLICT' });
     expect(readLedger(demo.dbPath).transfers).toHaveLength(1);
   });
 
@@ -121,18 +121,18 @@ test.describe('Transfer API', () => {
     for (const payload of invalidPayloads) {
       const response = await request.post(`${demo.url}/api/transfers`, { data: payload });
       expect(response.status(), JSON.stringify(payload)).toBe(400);
-      await expect(response.json()).resolves.toEqual({ code: 'INVALID_INPUT' });
+      expect(await response.json()).toEqual({ code: 'INVALID_INPUT' });
     }
     expect(readLedger(demo.dbPath)).toMatchObject({ transfers: [], postings: [] });
   });
 
   test('rejects invalid euro string formats', async ({ request, demo }) => {
-    for (const euro of ['0', '0.00', '-1.00', '1.234', ' 1.00', '100000.00', 'abc']) {
+    for (const [index, euro] of ['0', '0.00', '-1.00', '1.234', ' 1.00', '100000.00', 'abc'].entries()) {
       const response = await request.post(`${demo.url}/api/transfers`, {
-        data: { requestId: `invalid-${Math.abs(euro.length)}-${encodeURIComponent(euro).replaceAll('%', '')}`, euro }
+        data: { requestId: `invalid-euro-${index}`, euro }
       });
       expect(response.status(), `euro=${euro}`).toBe(400);
-      await expect(response.json()).resolves.toEqual({ code: 'INVALID_INPUT' });
+      expect(await response.json()).toEqual({ code: 'INVALID_INPUT' });
     }
     expect(readLedger(demo.dbPath).transfers).toHaveLength(0);
   });
@@ -144,7 +144,7 @@ test.describe('Transfer API', () => {
     });
 
     expect(response.status()).toBe(415);
-    await expect(response.json()).resolves.toEqual({ code: 'EXPECTED_JSON' });
+    expect(await response.json()).toEqual({ code: 'EXPECTED_JSON' });
   });
 
   test('returns a controlled error for malformed JSON', async ({ request, demo }) => {
@@ -154,7 +154,7 @@ test.describe('Transfer API', () => {
     });
 
     expect(response.status()).toBe(400);
-    await expect(response.json()).resolves.toEqual({ code: 'INVALID_JSON' });
+    expect(await response.json()).toEqual({ code: 'INVALID_JSON' });
   });
 
   test('rejects a payload over the request size limit', async ({ request, demo }) => {
@@ -164,6 +164,6 @@ test.describe('Transfer API', () => {
     });
 
     expect(response.status()).toBe(413);
-    await expect(response.json()).resolves.toEqual({ code: 'PAYLOAD_TOO_LARGE' });
+    expect(await response.json()).toEqual({ code: 'PAYLOAD_TOO_LARGE' });
   });
 });

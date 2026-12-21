@@ -9,7 +9,7 @@
     "check": "tsc --noEmit",
     "test": "playwright test",
     "test:api": "playwright test --project=api",
-    "test:ui": "playwright test --project=ui --headed",
+    "test:ui": "playwright test --project=ui",
     "test:headed": "playwright test --project=ui --headed",
     "report": "playwright show-report"
   },
