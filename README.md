@@ -1,35 +1,62 @@
-# NovaBank QA
-A small fictional application and a test suite. One business rule is the point:
-moving money must debit and credit the right accounts once, without changing their combined balance.
+# NovaBank QA Automation Framework
+
+A portfolio-grade QA framework for a fictional digital bank. It demonstrates how to verify a money transfer across browser UI, REST API, and a persisted double-entry ledger.
+
+> **Demo only.** NovaBank is fictional. It uses synthetic local data and is not intended for real financial activity.
+
+## Stack
+
+- Playwright Test with TypeScript
+- Node.js 24 and SQLite
+- REST API tests through Playwright's APIRequestContext
+- Browser end-to-end tests with a small Page Object
+- Gherkin feature specifications and a traceability map
+- GitHub Actions CI with HTML report and failure artifacts
 
 ## Quick start
-Requires Node.js 24 and npm. From the project directory, run:
-```sh
+
+Requirements: Node.js 24 and npm.
+
+```bash
 npm ci
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npm run check
 npm test
-npm run report
 ```
-For a manual demo, run `npm start` and open http://127.0.0.1:4173. The manual
-demo keeps its synthetic state in `demo.sqlite`; stop the server before deleting it to reset.
 
-On Linux with a compatible system Chromium, set `CHROMIUM_PATH` to its executable to use it instead of the Playwright-managed browser.
+Useful commands:
 
-## What to look at
-- **Browser → REST → SQL:** submit €35.00 and reconcile both balances and the two
-  signed postings. The test reads SQLite independently of the server's query functions.
-- **REST → SQL:** an overdraw must leave the ledger untouched. Reusing the same
-  request ID must not rebook the transfer. Reusing it for a different amount is a conflict.
-- **Isolation:** each test gets a new DB file and OS-assigned port; there is no reset
-  route or shared seed state. Browser assertions wait for observable behavior, not sleeps.
-- **Evidence:** the GitHub Actions workflow runs type checking and browser tests and
-  uploads the HTML report and failure evidence. There are no automatic retries.
-- **BDD:** [one illustrative Gherkin scenario](docs/transfer.feature) is documentation;
-  its behavior is executed by Playwright, not by a duplicate Cucumber harness.
+```bash
+npm run test:api       # API and persistence suite
+npm run test:ui        # Browser end-to-end suite
+npm run test:headed    # Run browser tests visibly
+npm run report         # Open the most recent HTML report
+npm start              # Run the demo at http://127.0.0.1:4173
+```
+
+If a compatible system Chromium is installed, set `CHROMIUM_PATH` to its executable to use it instead of Playwright's browser.
+
+## Project structure
+
+```text
+app/                    Small demo application and REST API
+docs/test-plan.md       Scope, risks, strategy, data, and exit criteria
+docs/features/          Gherkin acceptance specifications
+tests/api/              REST contract, validation, and ledger tests
+tests/ui/               Browser end-to-end tests
+tests/pages/            Page Object Model
+tests/support/          Isolated app fixture and database assertions
+.github/workflows/      CI pipeline
+```
+
+## What the tests prove
+
+The core invariant is that a successful transfer debits the source and credits the destination by the same amount, creating exactly two balanced ledger postings. The suites also cover insufficient funds, idempotent retries, conflicting idempotency keys, malformed requests, and user-visible outcomes.
+
+Each test starts its own app instance with a temporary SQLite database and an OS-assigned port. Tests do not share mutable state. Assertions use observable responses and UI state rather than fixed sleeps.
+
+The feature files are the human-readable acceptance specifications. The traceability table in the [test plan](docs/test-plan.md) maps each scenario to its executable Playwright test.
 
 ## Limits
-Local synthetic demo only. No authentication, real accounts, production security model,
-load tests or deployment. The model transfers in one direction between two demo accounts.
-AI assisted with the first draft. Review the design and run the checks yourself before
-presenting it as a portfolio piece.
+
+This sample intentionally has no authentication, authorization, real accounts, production security model, deployment, or load-test infrastructure. The demo supports a single transfer direction between two seeded accounts.
