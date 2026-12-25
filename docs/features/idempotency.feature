@@ -7,7 +7,7 @@ Feature: Make transfer retries idempotent
   Scenario: A retry returns the original transfer
     Given no transfers have been submitted
     When I submit 3500 cents with request ID "retry-safe"
-    And I submit the same amount again with request ID "retry-safe"
+    And I submit 3500 cents with request ID "retry-safe"
     Then the first response is HTTP 201
     And the retry response is HTTP 200
     And both responses contain the same transfer ID

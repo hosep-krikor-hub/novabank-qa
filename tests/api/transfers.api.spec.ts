@@ -1,39 +1,39 @@
 import { test, expect } from '../support/fixture.ts';
+import { expectContract } from './contracts/schemas.ts';
+import { INITIAL_BALANCES as initialBalances } from '../support/data.ts';
 import { postingsFor, readLedger } from '../support/ledger.ts';
 
-const initialBalances = [
-  { id: 'everyday', cents: 10000 },
-  { id: 'savings', cents: 2500 }
-];
-
 test.describe('Accounts API', () => {
-  test('returns seeded balances in a stable JSON contract', async ({ request, demo }) => {
-    const response = await request.get(`${demo.url}/api/accounts`);
+  test('returns seeded balances in a stable JSON contract @smoke', async ({ api, demo }) => {
+    const response = await api.accounts();
 
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/json');
     expect(response.headers()['cache-control']).toBe('no-store');
-    expect(await response.json()).toEqual(initialBalances);
+    const body = await response.json();
+    expectContract('accounts', body);
+    expect(body).toEqual(initialBalances);
   });
 
-  test('returns 404 for an unknown API route', async ({ request, demo }) => {
-    const response = await request.get(`${demo.url}/api/unknown`);
+  test('returns 404 for an unknown API route', async ({ api, demo }) => {
+    const response = await api.get('/api/unknown');
     expect(response.status()).toBe(404);
-    expect(await response.json()).toEqual({ code: 'NOT_FOUND' });
+    const body = await response.json();
+    expectContract('error', body);
+    expect(body).toEqual({ code: 'NOT_FOUND' });
   });
 });
 
 test.describe('Transfer API', () => {
-  test('moves money atomically and persists a balanced debit and credit', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: { requestId: 'transfer-001', cents: 3500 }
-    });
+  test('moves money atomically and persists a balanced debit and credit @smoke', async ({ api, demo }) => {
+    const response = await api.transfer({ requestId: 'transfer-001', cents: 3500 });
 
     expect(response.status()).toBe(201);
     const body = await response.json();
+    expectContract('transfer', body);
     expect(body).toEqual({ id: expect.any(Number) });
 
-    const balances = await request.get(`${demo.url}/api/accounts`);
+    const balances = await api.accounts();
     expect(await balances.json()).toEqual([
       { id: 'everyday', cents: 6500 },
       { id: 'savings', cents: 6000 }
@@ -45,10 +45,8 @@ test.describe('Transfer API', () => {
     expect(ledger.postings.reduce((sum, posting) => sum + posting.delta, 0)).toBe(0);
   });
 
-  test('accepts a valid euro amount and converts it to cents', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: { requestId: 'euro-amount', euro: '12.34' }
-    });
+  test('accepts a valid euro amount and converts it to cents', async ({ api, demo }) => {
+    const response = await api.transfer({ requestId: 'euro-amount', euro: '12.34' });
 
     expect(response.status()).toBe(201);
     expect(readLedger(demo.dbPath).transfers).toEqual([
@@ -56,35 +54,31 @@ test.describe('Transfer API', () => {
     ]);
   });
 
-  test('rejects insufficient funds without changing balances or creating ledger rows', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: { requestId: 'too-large', cents: 10001 }
-    });
+  test('rejects insufficient funds without changing balances or creating ledger rows', async ({ api, demo }) => {
+    const response = await api.transfer({ requestId: 'too-large', cents: 10001 });
 
     expect(response.status()).toBe(422);
     expect(await response.json()).toEqual({ code: 'INSUFFICIENT_FUNDS' });
-    const accounts = await request.get(`${demo.url}/api/accounts`);
+    const accounts = await api.accounts();
     expect(await accounts.json()).toEqual(initialBalances);
     expect(readLedger(demo.dbPath)).toMatchObject({ transfers: [], postings: [] });
   });
 
-  test('allows a transfer equal to the full available source balance', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: { requestId: 'exact-balance', cents: 10000 }
-    });
+  test('allows a transfer equal to the full available source balance', async ({ api, demo }) => {
+    const response = await api.transfer({ requestId: 'exact-balance', cents: 10000 });
 
     expect(response.status()).toBe(201);
-    const accounts = await request.get(`${demo.url}/api/accounts`);
+    const accounts = await api.accounts();
     expect(await accounts.json()).toEqual([
       { id: 'everyday', cents: 0 },
       { id: 'savings', cents: 12500 }
     ]);
   });
 
-  test('replay with the same request ID returns the original transfer and creates no extra postings', async ({ request, demo }) => {
+  test('replay with the same request ID returns the original transfer and creates no extra postings', async ({ api, demo }) => {
     const payload = { requestId: 'retry-safe', cents: 3500 };
-    const first = await request.post(`${demo.url}/api/transfers`, { data: payload });
-    const retry = await request.post(`${demo.url}/api/transfers`, { data: payload });
+    const first = await api.transfer(payload);
+    const retry = await api.transfer(payload);
 
     expect(first.status()).toBe(201);
     expect(retry.status()).toBe(200);
@@ -95,10 +89,9 @@ test.describe('Transfer API', () => {
     expect(ledger.postings).toEqual(postingsFor(firstBody.id, 3500));
   });
 
-  test('rejects reuse of a request ID with a different amount', async ({ request, demo }) => {
-    const url = `${demo.url}/api/transfers`;
-    const first = await request.post(url, { data: { requestId: 'conflict-key', cents: 1000 } });
-    const conflict = await request.post(url, { data: { requestId: 'conflict-key', cents: 2000 } });
+  test('rejects reuse of a request ID with a different amount', async ({ api, demo }) => {
+    const first = await api.transfer({ requestId: 'conflict-key', cents: 1000 });
+    const conflict = await api.transfer({ requestId: 'conflict-key', cents: 2000 });
 
     expect(first.status()).toBe(201);
     expect(conflict.status()).toBe(409);
@@ -106,7 +99,7 @@ test.describe('Transfer API', () => {
     expect(readLedger(demo.dbPath).transfers).toHaveLength(1);
   });
 
-  test('rejects invalid IDs, amounts, and unsupported payload shapes', async ({ request, demo }) => {
+  test('rejects invalid IDs, amounts, and unsupported payload shapes', async ({ api, demo }) => {
     const invalidPayloads = [
       { requestId: '', cents: 100 },
       { requestId: 'has spaces', cents: 100 },
@@ -119,49 +112,38 @@ test.describe('Transfer API', () => {
     ];
 
     for (const payload of invalidPayloads) {
-      const response = await request.post(`${demo.url}/api/transfers`, { data: payload });
+      const response = await api.transfer(payload);
       expect(response.status(), JSON.stringify(payload)).toBe(400);
       expect(await response.json()).toEqual({ code: 'INVALID_INPUT' });
     }
     expect(readLedger(demo.dbPath)).toMatchObject({ transfers: [], postings: [] });
   });
 
-  test('rejects invalid euro string formats', async ({ request, demo }) => {
+  test('rejects invalid euro string formats', async ({ api, demo }) => {
     for (const [index, euro] of ['0', '0.00', '-1.00', '1.234', ' 1.00', '100000.00', 'abc'].entries()) {
-      const response = await request.post(`${demo.url}/api/transfers`, {
-        data: { requestId: `invalid-euro-${index}`, euro }
-      });
+      const response = await api.transfer({ requestId: `invalid-euro-${index}`, euro });
       expect(response.status(), `euro=${euro}`).toBe(400);
       expect(await response.json()).toEqual({ code: 'INVALID_INPUT' });
     }
     expect(readLedger(demo.dbPath).transfers).toHaveLength(0);
   });
 
-  test('rejects a non-JSON content type', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: '{"requestId":"wrong-content-type","cents":100}',
-      headers: { 'content-type': 'text/plain' }
-    });
+  test('rejects a non-JSON content type', async ({ api, demo }) => {
+    const response = await api.raw('{"requestId":"wrong-content-type","cents":100}', 'text/plain');
 
     expect(response.status()).toBe(415);
     expect(await response.json()).toEqual({ code: 'EXPECTED_JSON' });
   });
 
-  test('returns a controlled error for malformed JSON', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: '{"requestId":',
-      headers: { 'content-type': 'application/json' }
-    });
+  test('returns a controlled error for malformed JSON', async ({ api, demo }) => {
+    const response = await api.raw('{"requestId":', 'application/json');
 
     expect(response.status()).toBe(400);
     expect(await response.json()).toEqual({ code: 'INVALID_JSON' });
   });
 
-  test('rejects a payload over the request size limit', async ({ request, demo }) => {
-    const response = await request.post(`${demo.url}/api/transfers`, {
-      data: JSON.stringify({ requestId: 'large-body', cents: 1, extra: 'x'.repeat(1200) }),
-      headers: { 'content-type': 'application/json' }
-    });
+  test('rejects a payload over the request size limit', async ({ api, demo }) => {
+    const response = await api.transfer({ requestId: 'large-body', cents: 1, extra: 'x'.repeat(1200) });
 
     expect(response.status()).toBe(413);
     expect(await response.json()).toEqual({ code: 'PAYLOAD_TOO_LARGE' });
