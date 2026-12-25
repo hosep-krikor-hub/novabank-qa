@@ -1,21 +1,29 @@
 {
   "name": "novabank-qa",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "start": "node app/server.ts",
     "check": "tsc --noEmit",
-    "test": "playwright test",
+    "test": "npm run bdd:generate && playwright test",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui",
     "test:headed": "playwright test --project=ui --headed",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "bdd:generate": "bddgen",
+    "test:db": "playwright test --project=db",
+    "test:bdd": "npm run bdd:generate && playwright test --project=bdd",
+    "test:smoke": "npm run bdd:generate && playwright test --grep @smoke"
   },
   "devDependencies": {
     "@playwright/test": "~1.58.2",
     "@types/node": "^24.0.0",
+    "ajv": "8.20.0",
+    "playwright-bdd": "10.0.0",
     "typescript": "~5.9.3"
   }
 }

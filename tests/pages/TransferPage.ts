@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 export class TransferPage {
-  constructor(private readonly page: Page) {}
+  private readonly page: Page;
+  constructor(page: Page) { this.page = page; }
 
   async open(baseUrl: string) {
     await this.page.goto(baseUrl);
@@ -23,6 +24,15 @@ export class TransferPage {
 
   receipt() {
     return this.page.locator('#receipt');
+  }
+
+  balance(account: 'everyday' | 'savings') {
+    return this.page.locator('#' + account);
+  }
+
+  async receiptId() {
+    await expect(this.page.locator('#transfer-id')).toHaveText(/^\d+$/);
+    return Number(await this.page.locator('#transfer-id').textContent());
   }
 
   async submitAmount(amount: string) {

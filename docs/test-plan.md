@@ -1,8 +1,8 @@
 # NovaBank QA Test Plan
 
-**Document version:** 1.0  
-**Application:** NovaBank local transfer demo  
-**Test framework:** Playwright Test + TypeScript  
+**Document version:** 2.0
+**Application:** NovaBank local transfer demo
+**Test framework:** Playwright Test + TypeScript + Playwright-BDD
 **Status:** Portfolio sample
 
 ## 1. Purpose
@@ -58,7 +58,7 @@ The demo starts with Everyday = 10,000 cents and Savings = 2,500 cents. Successf
 
 ## 5. Out of scope
 
-Authentication, authorization, account ownership, real payment rails, fraud detection, multi-currency conversion, concurrency/load benchmarks, accessibility certification, penetration testing, deployment, and production backup/recovery. These require additional product capabilities and environments.
+Authentication, authorization, account ownership, real payment rails, fraud detection, multi-currency conversion, distributed concurrency and load benchmarks, accessibility certification, penetration testing, deployment, and production backup/recovery. These require additional product capabilities and environments.
 
 ## 6. Risk assessment
 
@@ -79,13 +79,17 @@ Authentication, authorization, account ownership, real payment rails, fraud dete
 
 Use Playwright `APIRequestContext` against a real local HTTP server. Cover successful requests, negative paths, status codes, response JSON, and server-side persistence. Tests independently inspect SQLite using a read-only connection.
 
+### Database and integration tests
+
+Use read-only parameterized SQL and reconciliation queries against each isolated SQLite ledger. Verify cardinality, equal-and-opposite postings, referential integrity, competing debits and concurrent retries. These are local functional tests, not load or throughput benchmarks.
+
 ### UI end-to-end tests
 
-Use Chromium to exercise the page as a user would. Assert accessible controls, balance rendering, status messages, receipts, and post-transfer results. Use route interception only to reproduce a network failure.
+Use Chromium to exercise the page as a user would. Assert accessible controls, balance rendering, status messages, receipts, and post-transfer results. Use route interception to reproduce network failures, including a committed request whose response is lost, followed by a real retry.
 
 ### Gherkin specifications
 
-Feature files under `docs/features/` describe business behavior in a readable Given/When/Then format. They are acceptance specifications. Their scenarios are implemented by the corresponding Playwright tests listed below.
+Feature files under `docs/features/` are executable Given/When/Then acceptance specifications. `bddgen` generates native Playwright tests from reusable step definitions; missing steps fail generation. Technical tests complement the acceptance scenarios with lower-level contracts, additional negative paths and diagnostics.
 
 ## 8. Test data
 
@@ -108,12 +112,14 @@ Every test creates its own SQLite database. No cleanup endpoint or shared seed f
 |---|---|
 | `transfer.feature` — successful balanced transfer | `tests/api/transfers.api.spec.ts` — “moves money atomically…” |
 | `transfer.feature` — insufficient funds | API “rejects insufficient funds…” and UI “shows an insufficient-funds message…” |
-| `transfer.feature` — idempotent retry | API “replay with the same request ID…” |
-| `transfer.feature` — conflicting key | API “rejects reuse of a request ID…” |
+| `idempotency.feature` — idempotent retry | API “replay with the same request ID…” |
+| `idempotency.feature` — conflicting key | API “rejects reuse of a request ID…” |
 | `api-validation.feature` — request validation | API validation, media type, JSON, and payload-size tests |
 | `accounts.feature` — account response | API “returns seeded balances…” |
 | `user-interface.feature` — successful journey | UI “shows seeded balances and completes a transfer…” |
 | `user-interface.feature` — failure feedback | UI insufficient funds, invalid amount, and network failure tests |
+| Ledger reconciliation and competing requests | `tests/db/ledger.db.spec.ts` |
+| Lost response after committed transfer | `tests/ui/transfers.ui.spec.ts` — “recovers after the server commits…” |
 
 ## 10. Execution
 
@@ -123,6 +129,8 @@ npx playwright install --with-deps chromium
 npm run check
 npm run test:api
 npm run test:ui
+npm run test:db
+npm run test:bdd
 npm test
 ```
 
@@ -139,9 +147,9 @@ For local systems with a compatible Chromium binary, set `CHROMIUM_PATH`. CI ins
 ### Exit
 
 - TypeScript check passes.
-- API and UI projects pass without unexpected retries.
+- API, UI, DB, and BDD projects pass without unexpected retries.
 - No critical balance, idempotency, or data-integrity failures remain.
-- HTML report and failure artifacts are retained by CI for review.
+- HTML and JUnit reports and failure artifacts are retained by CI for review.
 
 ## 12. Defect severity guidance
 
